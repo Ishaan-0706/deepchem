@@ -359,3 +359,36 @@ def test_smiles2vec_compare_with_tf_impl():
 
     # comparing tf_outputs and torch_outputs
     assert np.allclose(torch_outputs, tf_outputs, rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        dict(rnn_sizes=[32, 32], rnn_types=['LSTM', 'LSTM']),
+        dict(use_conv=False, embedding_dim=50, filters=192),
+        dict(rnn_sizes=[64], rnn_types=['GRU']),
+        dict(rnn_sizes=[64], rnn_types=['LSTM'], use_conv=False),
+        dict(rnn_sizes=[32, 64, 128],
+             rnn_types=['GRU', 'GRU', 'GRU'],
+             use_bidir=True),
+        dict(rnn_sizes=[32, 64, 128],
+             rnn_types=['RNN', 'LSTM', 'LSTM'],
+             use_bidir=False),
+    ],
+)
+def test_Smiles2Vec_rnn_configurations(kwargs):
+    """Test Smiles2Vec forward and backward passes across documented RNN configs."""
+    from deepchem.models.torch_models import Smiles2Vec
+
+    char_to_idx = {'_': 0, 'C': 1, 'O': 2}
+    n_tasks = 4
+    x = torch.zeros((2, 10), dtype=torch.long)
+
+    model = Smiles2Vec(char_to_idx=char_to_idx,
+                       max_seq_len=10,
+                       n_tasks=n_tasks,
+                       **kwargs)
+    out = model(x)
+    assert out.shape == (2, n_tasks, 1)
+    out.sum().backward()

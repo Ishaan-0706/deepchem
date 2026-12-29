@@ -115,20 +115,19 @@ class Smiles2Vec(nn.Module):
         self.output_activation: Optional[nn.Module] = None
 
         # Define RNN layers
+        num_directions = 2 if self.use_bidir else 1
+        rnn_input_size = self.filters if self.use_conv else self.embedding_dim
         for idx, rnn_type in enumerate(self.rnn_types[:-1]):
-            rnn_layer = self.RNN_DICT[rnn_type](
-                input_size=self.filters if idx == 0 else self.rnn_sizes[idx -
-                                                                        1],
-                hidden_size=self.rnn_sizes[idx],
-                batch_first=True,
-                bidirectional=self.use_bidir)
+            rnn_layer = self.RNN_DICT[rnn_type](input_size=rnn_input_size,
+                                                hidden_size=self.rnn_sizes[idx],
+                                                batch_first=True,
+                                                bidirectional=self.use_bidir)
             self.rnn_layers.append(rnn_layer)
+            rnn_input_size = self.rnn_sizes[idx] * num_directions
 
         # Create the last RNN layer separately
-        last_layer_input_size = self.rnn_sizes[-2] * (2
-                                                      if self.use_bidir else 1)
         last_rnn_layer = self.RNN_DICT[self.rnn_types[-1]]
-        self.last_rnn_layer = last_rnn_layer(input_size=last_layer_input_size,
+        self.last_rnn_layer = last_rnn_layer(input_size=rnn_input_size,
                                              hidden_size=self.rnn_sizes[-1],
                                              batch_first=True,
                                              bidirectional=self.use_bidir)
@@ -169,6 +168,8 @@ class Smiles2Vec(nn.Module):
 
         # Pass through the last RNN layer
         _, hn = self.last_rnn_layer(rnn_embeddings)
+        if isinstance(hn, tuple):
+            hn = hn[0]
 
         # to match the way tf rnn layers output
         hn = hn.permute(1, 0, 2)
